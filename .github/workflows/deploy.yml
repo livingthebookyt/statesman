@@ -23,15 +23,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unpack the app bundle
+        id: bundle
         run: |
           mkdir -p site
-          Z=$(ls -1 *.zip | head -n 1)
+          Z=$(ls -1t *.zip 2>/dev/null | head -n 1 || true)
+          if [ -z "$Z" ]; then
+            echo "no bundle — keeping last deployment"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           echo "bundle: $Z"
+          echo "skip=false" >> "$GITHUB_OUTPUT"
           unzip -q "$Z" -d site
           ls -la site
       - uses: actions/configure-pages@v5
+        if: steps.bundle.outputs.skip != 'true'
       - uses: actions/upload-pages-artifact@v3
+        if: steps.bundle.outputs.skip != 'true'
         with:
           path: site
       - id: deployment
+        if: steps.bundle.outputs.skip != 'true'
         uses: actions/deploy-pages@v4
